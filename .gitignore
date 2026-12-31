@@ -1,0 +1,46 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+# Forbidden temporary/cache directories & hygiene guards
+outputs/
+.cache/
+tmp/
+build/
+dist/
+pip-*
+*_fix*
+*_ux*
+*_next*
+*.tmp
+*.log
+
+# Never commit candidate bundles, binaries, media, or plugin sources to marketplace
+*.zip
+*.bundle/
+*.dll
+*.so
+*.dylib
+*.exe
+*.o
+*.obj
+*.a
+*.lib
+*.pdb
+*.bin
+*.dat
+*.emo
+*.f32
+*.npz
+*.wav
+*.aif
+*.aiff
+*.c
+*.cpp
+*.cc
+*.cxx
+*.h
+*.hpp
