@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from marketplace_io import COMMIT, ROOT, SHA256, inspect_zip, read_json, replace_file, require, write_json
+from marketplace_io import COMMIT, DEFAULT_LOCK_PATH, ROOT, SHA256, inspect_zip, read_json, replace_file, require, write_json
 from sdk_locate import verify_sdk
 from validate_registry import FOURCC, PLACEHOLDER_FOURCCS, validate_registry_file
 
@@ -58,7 +58,7 @@ def _validate_compatibility(block: Any, *, static_only: bool = False) -> None:
         from wsg_sdk.model import waveslib_profile
         waveslib_profile(profile)
 
-def load_and_validate_ledger(ledger_path, *, sdk_path=None, lock_path=None, static_only=False):
+def load_and_validate_ledger(ledger_path, *, sdk_path=None, lock_path=DEFAULT_LOCK_PATH, static_only=False):
     verify_sdk(sdk_path, lock_path, static_only=static_only)
     return _read_ledger(ledger_path, static_only)
 
@@ -331,17 +331,19 @@ def main(argv=None):
     try:
         pin = args["root"] / "sdk_lock.json"
         require(pin.is_file(), f"Expected SDK lock file: {pin}")
+        reader = args["command"] in ("validate-registry", "admit") or args.get("check_only")
         with pin.open("rb") as lock:
-            if os.name == "nt":
+            if os.name == "nt" and not reader:
                 import msvcrt
-                # Mandatory byte lock beyond buffered reads; never modify the pin.
-                lock.seek(1 << 30)
-                msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
-            else:
+                lock.seek(1 << 30); msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+            elif os.name != "nt":
                 import fcntl
-                reader = args["command"] in ("validate-registry", "admit") or args.get("check_only")
                 fcntl.flock(lock, fcntl.LOCK_SH if reader else fcntl.LOCK_EX)
-            res = _run(**args)
+            try:
+                res = _run(**args)
+            finally:
+                if os.name == "nt" and not reader:
+                    lock.seek(1 << 30); msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
     except Exception as exc:
         res = dict(status="failed", action=args["command"], error_type=type(exc).__name__, error=str(exc))
     print(json.dumps(res, indent=2))
